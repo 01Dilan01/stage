@@ -1,0 +1,30 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
+
+class DatabaseSeeder extends Seeder
+{
+    /**
+     * Seed the application's database.
+     */
+    public function run(): void
+    {
+        $this->call(RolesSeeder::class);
+
+        $admin = User::firstOrCreate(
+            ['email' => 'admin@dgi.local'],
+            [
+                'name' => 'Admin DGI',
+                'password' => Hash::make('admin1234'),
+                'email_verified_at' => now(),
+            ]
+        );
+        $admin->assignRole('admin');
+    }
+}
