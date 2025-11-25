@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage, Head } from '@inertiajs/react';
 
 export default function AdminLayout({ children, title = 'Tableau de bord' }) {
     const isActive = (route) => {
@@ -19,34 +19,40 @@ export default function AdminLayout({ children, title = 'Tableau de bord' }) {
                             <div className="hidden sm:ml-6 sm:block">
                                 <div className="flex space-x-4">
                                     <Link
-                                        href={route('admin.dashboard')}
+                                        href="/admin/dashboard"
                                         className={`${isActive('/admin/dashboard')} px-3 py-2 rounded-md text-sm font-medium`}
                                     >
                                         Tableau de bord
                                     </Link>
                                     <Link
-                                        href={route('admin.paiements.index')}
+                                        href="/admin/paiements"
                                         className={`${isActive('/admin/paiements')} px-3 py-2 rounded-md text-sm font-medium`}
                                     >
                                         Paiements
                                     </Link>
                                     <Link
-                                        href={route('admin.declarations')}
+                                        href="/admin/declarations"
                                         className={`${isActive('/admin/declarations')} px-3 py-2 rounded-md text-sm font-medium`}
                                     >
                                         Déclarations
                                     </Link>
                                     <Link
-                                        href={route('admin.cartes-fiscales')}
+                                        href="/admin/cartes-fiscales"
                                         className={`${isActive('/admin/cartes-fiscales')} px-3 py-2 rounded-md text-sm font-medium`}
                                     >
                                         Cartes fiscales
                                     </Link>
                                     <Link
-                                        href={route('admin.contribuables')}
+                                        href="/admin/contribuables"
                                         className={`${isActive('/admin/contribuables')} px-3 py-2 rounded-md text-sm font-medium`}
                                     >
                                         Contribuables
+                                    </Link>
+                                    <Link
+                                        href="/admin/immatriculation-demandes"
+                                        className={`${isActive('/admin/immatriculation-demandes')} px-3 py-2 rounded-md text-sm font-medium`}
+                                    >
+                                        Immatriculations
                                     </Link>
                                 </div>
                             </div>
@@ -55,14 +61,15 @@ export default function AdminLayout({ children, title = 'Tableau de bord' }) {
                             {/* Profile dropdown */}
                             <div className="ml-3 relative">
                                 <div>
-                                    <Link
-                                        href={route('logout')}
-                                        method="post"
-                                        as="button"
-                                        className="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
-                                    >
-                                        Déconnexion
-                                    </Link>
+                                    <form action="/logout" method="POST" className="inline">
+                                        <input type="hidden" name="_token" value={document.querySelector('meta[name="csrf-token"]').getAttribute('content')} />
+                                        <button
+                                            type="submit"
+                                            className="text-gray-300 hover:bg-gray-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium"
+                                        >
+                                            Déconnexion
+                                        </button>
+                                    </form>
                                 </div>
                             </div>
                         </div>

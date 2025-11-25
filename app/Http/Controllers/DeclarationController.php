@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contribuable;
 use Illuminate\Http\Request;
 use App\Models\Declaration;
 use App\Http\Requests\StoreDeclarationRequest;
@@ -18,9 +19,12 @@ class DeclarationController extends Controller
     public function index()
     {
         // Authorization for listing can be enforced via route/middleware; skipping explicit policy check here
+        $user = auth()->user();
+        $contribuable = Contribuable::where('email', $user->email)->first();
+
         $q = request('q');
         $perPage = (int) (request('per_page', 10));
-        $query = Declaration::query();
+        $query = Declaration::query()->where('contribuable_id', $contribuable->id);
 
         if ($q) {
             $query->where(function($sub) use ($q) {

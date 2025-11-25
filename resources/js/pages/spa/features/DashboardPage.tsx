@@ -89,8 +89,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Tableau de Bord Fiscal</h2>
-        <p className="text-gray-600">Bienvenue sur votre espace personnel de gestion fiscale</p>
+        <h2 className="text-2xl font-semibold dark:text-gray-400 text-gray-900">Tableau de Bord Fiscal</h2>
+        <p className="text-gray-600 dark:text-gray-400">Bienvenue sur votre espace personnel de gestion fiscale</p>
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

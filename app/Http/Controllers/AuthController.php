@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contribuable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,7 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         $user = $request->user();
-        $contribuable = $user->contribuable ?? null;
+        $contribuable = Contribuable::where('email', $user->email)->first();
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,

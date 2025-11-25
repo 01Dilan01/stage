@@ -6,7 +6,6 @@ use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,8 +14,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(RolesSeeder::class);
-
+        // Exécuter le seeder de rôles et permissions
+        $this->call(RolePermissionSeeder::class);
+        
+        // Créer un administrateur par défaut
         $admin = User::firstOrCreate(
             ['email' => 'admin@dgi.local'],
             [
@@ -25,6 +26,10 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
-        $admin->assignRole('admin');
+        
+        // S'assurer que l'admin a le rôle admin
+        if (!$admin->hasRole('admin')) {
+            $admin->assignRole('admin');
+        }
     }
 }

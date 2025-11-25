@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\AdminImmatriculationController;
@@ -44,10 +45,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ]);
     })->name('dashboard');
 
-    // Pour l'instant, on protège ces routes uniquement par auth+verified
-    Route::get('admin/immatriculations', [AdminImmatriculationController::class, 'index'])->name('admin.immatriculations');
-    Route::post('admin/immatriculations/{demande}/approuver', [AdminImmatriculationController::class, 'approve']);
-
     // Liste des déclarations pour l'admin (Inertia rend la page React admin/declarations)
     Route::get('admin/declarations', function () {
         $declarations = Declaration::with('contribuable')
@@ -62,9 +59,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Gestion des cartes fiscales pour l'admin
     Route::get('admin/cartes-fiscales', function () {
-        $contribuables = Contribuable::with(['cartesFiscales' => function ($q) {
-            $q->orderByDesc('date_delivrance');
-        }])->orderBy('nom_ou_raison_sociale')->get();
+        $contribuables = Contribuable::with([
+            'cartesFiscales' => function ($q) {
+                $q->orderByDesc('date_delivrance');
+            }
+        ])->orderBy('nom_ou_raison_sociale')->get();
 
         return Inertia::render('admin/cartes-fiscales', [
             'contribuables' => $contribuables,
@@ -90,14 +89,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('admin/contribuables/{contribuable}', [\App\Http\Controllers\ContribuableController::class, 'update'])
         ->name('admin.contribuables.update');
     // Ajoutez cette route avec les autres routes admin
-Route::get('admin/cartes-fiscales/{contribuable}/pdf', [CarteFiscaleController::class, 'generatePdf'])
-    ->name('admin.cartes-fiscales.pdf');    
+    Route::get('admin/cartes-fiscales/{contribuable}/pdf', [CarteFiscaleController::class, 'generatePdf'])
+        ->name('admin.cartes-fiscales.pdf');
 
     // Actions de validation / rejet via web (admin)
     Route::post('admin/declarations/{id}/valider', [DeclarationController::class, 'validateDeclaration'])
         ->name('admin.declarations.valider');
     Route::post('admin/declarations/{id}/rejeter', [DeclarationController::class, 'rejectDeclaration'])
         ->name('admin.declarations.rejeter');
+
+    Route::get('admin/immatriculations', [AdminImmatriculationController::class, 'index'])
+        ->name('admin.immatriculations');
+    Route::prefix('admin')->group(function () {
+        Route::post(
+            '/immatriculation/{demande}/approve',
+            [AdminImmatriculationController::class, 'approve']
+        )->withoutMiddleware(HandleInertiaRequests::class);
+
+        Route::post(
+            '/immatriculation/{demande}/reject',
+            [AdminImmatriculationController::class, 'reject']
+        )->withoutMiddleware(HandleInertiaRequests::class);
+    });
+
+
     Route::get('admin/declarations/{id}/pdf', [DeclarationController::class, 'pdf'])
         ->name('admin.declarations.pdf');
 
@@ -108,7 +123,7 @@ Route::get('admin/cartes-fiscales/{contribuable}/pdf', [CarteFiscaleController::
         ->name('admin.paiements.telecharger-recu');
     Route::put('admin/paiements/{id}/status', [\App\Http\Controllers\Admin\AdminPaiementController::class, 'updateStatus'])
         ->name('admin.paiements.status');
-  });
+});
 
 // Démo front TVA (SPA Inertia, consomme l'API Sanctum)
 Route::get('/tva', function () {
@@ -119,7 +134,7 @@ Route::get('/tva', function () {
 Route::get('/app/{any?}', function () {
     return Inertia::render('spa/App');
 })->where('any', '.*')
-  ->name('spa');
+    ->name('spa');
 
 // Rediriger les routes admin vers la SPA si nécessaire
 Route::get('/admin/{any?}', function () {
@@ -129,5 +144,5 @@ Route::get('/admin/{any?}', function () {
 // Ajoutez cette nouvelle route avec les autres routes admin
 Route::get('admin/contribuables/{contribuable}/historique-cartes', [CarteFiscaleController::class, 'history'])
     ->name('admin.contribuables.cartes.historique');
-require __DIR__.'/settings.php';
-require __DIR__.'/auth.php';
+require __DIR__ . '/settings.php';
+require __DIR__ . '/auth.php';

@@ -18,7 +18,7 @@ class CarteFiscaleManager
             ->where('statut', 'active')
             ->update(['statut' => 'expiree']);
 
-        $dateDelivrance = now();
+        $dateDelivrance = $periodeImposition ? Carbon::parse($periodeImposition) : now();
         $dateExpiration = $this->computeExpirationDate($periodeImposition, $dateDelivrance);
         $annee = $dateDelivrance->year;
 

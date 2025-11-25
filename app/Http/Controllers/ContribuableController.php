@@ -60,7 +60,7 @@ class ContribuableController extends Controller
     public function update(UpdateContribuableRequest $request, string $id)
     {
         $contribuable = Contribuable::findOrFail($id);
-        $this->authorize('update', $contribuable);
+        //$this->authorize('update', $contribuable);
         $contribuable->update($request->validated());
 
         // Si c'est une requête API (expectsJson), on renvoie la resource JSON

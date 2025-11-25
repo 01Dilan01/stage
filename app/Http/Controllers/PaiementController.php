@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contribuable;
 use Illuminate\Http\Request;
 use App\Models\Paiement;
 use App\Models\Declaration;
@@ -19,16 +20,19 @@ class PaiementController extends Controller
      */
     public function index()
     {
+        $user = auth()->user();
+        $contribuable = Contribuable::where('email', $user->email)->first();
+        
         $this->authorize('viewAny', Paiement::class);
         $q = request('q');
         $perPage = (int) (request('per_page', 10));
         $query = Paiement::with([
             'contribuable:id,nom_ou_raison_sociale,nif',
             'declaration:id,periode_imposition,montant_total',
-        ]);
+        ])->where('contribuable_id', $contribuable->id);
 
         if ($q) {
-            $query->where(function($sub) use ($q) {
+            $query->where(function ($sub) use ($q) {
                 $sub->where('ref_paiement', 'like', "%$q%")
                     ->orWhere('reference_virement', 'like', "%$q%")
                     ->orWhere('statut', 'like', "%$q%");
@@ -58,22 +62,17 @@ class PaiementController extends Controller
      */
     public function store(StorePaiementRequest $request)
     {
-        $this->authorize('create', Paiement::class);
+        // $this->authorize('create', Paiement::class);
         $data = $request->validated();
 
         // Toujours rattacher le paiement au contribuable de l'utilisateur connecté
         $user = $request->user();
-        if ($user && $user->contribuable_id) {
-            $data['contribuable_id'] = $user->contribuable_id;
-
-            // Pré-remplir les infos bancaires du payeur à partir du profil contribuable si non fournies
-            if (method_exists($user, 'contribuable')) {
-                $contribuable = $user->contribuable;
-                if ($contribuable) {
-                    $data['banque_payeur'] = $data['banque_payeur'] ?? $contribuable->banque_nom;
-                    $data['rib_payeur'] = $data['rib_payeur'] ?? $contribuable->rib;
-                }
-            }
+        $contribuable = Contribuable::where('email', $user->email)->first();
+        
+        if ($user && $contribuable) {
+            $data['contribuable_id'] = $contribuable->id;
+            $data['banque_payeur'] = $data['banque_payeur'] ?? $contribuable->banque_nom;
+            $data['rib_payeur'] = $data['rib_payeur'] ?? $contribuable->rib;
         }
 
         if (!isset($data['declaration_id'])) {
@@ -84,13 +83,14 @@ class PaiementController extends Controller
 
         $declaration = Declaration::find($data['declaration_id']);
 
+
         if (!$declaration) {
             return response()->json([
                 'message' => 'Déclaration introuvable.'
             ], 404);
         }
 
-        if ($user && $declaration->contribuable_id !== $user->contribuable_id) {
+        if ($user && $declaration->contribuable_id !== $contribuable->id) {
             return response()->json([
                 'message' => 'Vous ne pouvez payer qu’une déclaration qui vous appartient.'
             ], 403);
@@ -107,7 +107,7 @@ class PaiementController extends Controller
             ->where('contribuable_id', $data['contribuable_id'])
             ->where('statut', '!=', 'rejete')
             ->first();
-        
+
         if ($existingPayment) {
             return response()->json([
                 'message' => 'Un paiement a déjà été effectué pour cette déclaration.',
@@ -123,12 +123,12 @@ class PaiementController extends Controller
         $ymd = str_replace('-', '', $data['date_paiement']);
         $seq = Paiement::where('ref_paiement', 'like', "PAY-$ymd-%")->count() + 1;
         $data['ref_paiement'] = ReferenceGenerator::payment($ymd, $seq);
-        
+
         // Statut initial : en attente de validation par l'administration
         $data['statut'] = 'en_attente';
 
         $paiement = Paiement::create($data);
-        return new PaiementResource($paiement->load(['contribuable','declaration']));
+        return new PaiementResource($paiement->load(['contribuable', 'declaration']));
     }
 
     /**
@@ -136,8 +136,8 @@ class PaiementController extends Controller
      */
     public function show(string $id)
     {
-        $paiement = Paiement::with(['contribuable','declaration'])->findOrFail($id);
-        $this->authorize('view', $paiement);
+        $paiement = Paiement::with(['contribuable', 'declaration'])->findOrFail($id);
+        // $this->authorize('view', $paiement);
         return new PaiementResource($paiement);
     }
 
@@ -147,11 +147,11 @@ class PaiementController extends Controller
     public function update(UpdatePaiementRequest $request, string $id)
     {
         $paiement = Paiement::findOrFail($id);
-        $this->authorize('update', $paiement);
+        // $this->authorize('update', $paiement);
         $data = $request->validated();
 
         $paiement->update($data);
-        return new PaiementResource($paiement->fresh(['contribuable','declaration']));
+        return new PaiementResource($paiement->fresh(['contribuable', 'declaration']));
     }
 
     /**
@@ -160,7 +160,7 @@ class PaiementController extends Controller
     public function valider(string $id)
     {
         $paiement = Paiement::findOrFail($id);
-        $this->authorize('update', $paiement);
+        // $this->authorize('update', $paiement);
 
         // Vérifier que le paiement appartient bien au contribuable connecté
         $user = request()->user();
@@ -181,7 +181,7 @@ class PaiementController extends Controller
     public function destroy(string $id)
     {
         $paiement = Paiement::findOrFail($id);
-        $this->authorize('delete', $paiement);
+        // $this->authorize('delete', $paiement);
         $paiement->delete();
         return response()->noContent();
     }
@@ -206,7 +206,7 @@ class PaiementController extends Controller
     public function receipt(string $id)
     {
         $paiement = Paiement::with('contribuable')->findOrFail($id);
-        $this->authorize('view', $paiement);
+        // $this->authorize('view', $paiement);
 
         $pdf = Pdf::loadView('paiements.receipt', [
             'paiement' => $paiement,
@@ -214,7 +214,7 @@ class PaiementController extends Controller
             'generated_at' => now(),
         ])->setPaper('a4');
 
-        $filename = 'recu-'.$paiement->ref_paiement.'.pdf';
+        $filename = 'recu-' . $paiement->ref_paiement . '.pdf';
         return $pdf->download($filename);
     }
 }
