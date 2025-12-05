@@ -14,10 +14,19 @@ type Carte = {
   date_expiration?: string | null;
   mention?: string | null;
   code_authentification?: string;
+  full_card_data?: {
+    type_contribuable?: string;
+    regime_fiscal?: string;
+    date_creation?: string;
+    date_debut_activite?: string;
+    adresse_professionnelle?: string;
+    nature_activite?: string;
+  };
 };
 
 export default function CarteFiscalePage() {
   const [carte, setCarte] = React.useState<Carte | null>(null);
+  const [showMoreInfo, setShowMoreInfo] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState('');
 
@@ -53,6 +62,7 @@ export default function CarteFiscalePage() {
         date_expiration: payload.date_expiration,
         mention: payload.mention,
         code_authentification: payload.qr_code_token,
+        full_card_data: payload.full_card_data,
       };
 
       setCarte(mapped);
@@ -159,7 +169,6 @@ export default function CarteFiscalePage() {
                 <div>
                   <div className="text-gray-500">Raison Sociale</div>
                   <div className="font-semibold text-gray-900">{carte.raison_sociale}</div>
-
                 </div>
                 <div>
                   <div className="text-gray-500">NIF</div>
@@ -179,12 +188,68 @@ export default function CarteFiscalePage() {
                   <div className="font-semibold text-gray-900">{carte.date_delivrance}</div>
                 </div>
                 <div>
-                  <div className="text-gray-500">Valide jusqu’au</div>
+                  <div className="text-gray-500">Valide jusqu'au</div>
                   <div className="font-semibold text-gray-900">{carte.date_expiration || '—'}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Type de contribuable</div>
+                  <div className="font-semibold text-gray-900">{carte.full_card_data?.type_contribuable || '—'}</div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Régime fiscal</div>
+                  <div className="font-semibold text-gray-900">{carte.full_card_data?.regime_fiscal || '—'}</div>
                 </div>
               </div>
               {carte.mention && (
                 <div className="mt-6 text-sm text-gray-600">{carte.mention}</div>
+              )}
+
+              <button 
+                onClick={() => setShowMoreInfo(!showMoreInfo)}
+                className="mt-4 text-sm text-blue-600 hover:underline flex items-center gap-1"
+              >
+                {showMoreInfo ? 'Moins d\'informations' : 'Plus d\'informations'}
+                <svg 
+                  className={`w-4 h-4 transition-transform ${showMoreInfo ? 'rotate-180' : ''}`} 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24" 
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {showMoreInfo && (
+                <div className="mt-4 pt-4 border-t border-gray-100">
+                  <h4 className="font-medium text-gray-700 mb-3">Informations complémentaires</h4>
+                  <div className="grid sm:grid-cols-2 gap-6 text-sm">
+                    <div>
+                      <div className="text-gray-500">Date de création</div>
+                      <div className="font-medium text-gray-900">
+                        {carte.full_card_data?.date_creation || '—'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Date de début d'activité</div>
+                      <div className="font-medium text-gray-900">
+                        {carte.full_card_data?.date_debut_activite || '—'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Adresse professionnelle</div>
+                      <div className="font-medium text-gray-900">
+                        {carte.full_card_data?.adresse_professionnelle || '—'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Nature de l'activité</div>
+                      <div className="font-medium text-gray-900">
+                        {carte.full_card_data?.nature_activite || '—'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               )}
               <div className="mt-2 text-xs text-gray-500">Code d'authentification: {carte.code_authentification || '—'} — Scannez le QR ou vérifiez ce code sur le portail pour confirmer l'authenticité.</div>
               <div className="mt-4 flex items-center gap-3">

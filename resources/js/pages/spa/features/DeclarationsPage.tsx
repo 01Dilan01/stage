@@ -332,40 +332,35 @@ export default function DeclarationsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500 text-white p-6 shadow-lg">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+       <div className="rounded-3xl bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500 text-white p-6 shadow-xl transition-transform transform hover:scale-[1.01] duration-200">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <p className="text-sm uppercase tracking-wide text-blue-100">Télé-déclaration</p>
-            <h1 className="text-3xl font-semibold">Pilotez vos déclarations TVA en toute sérénité</h1>
+            <p className="text-sm uppercase tracking-wider text-blue-100">Télé-déclaration</p>
+            <h1 className="text-3xl font-bold leading-snug">Pilotez vos déclarations TVA en toute sérénité</h1>
             <p className="text-sm text-blue-100 mt-1 max-w-2xl">
-              Brouillons, soumissions et statuts sont regroupés dans une interface pensée pour le suivi mobile et desktop.
+              Brouillons, soumissions et statuts regroupés dans une interface pensée pour mobile et desktop.
             </p>
           </div>
           {me && (
-            <div className="bg-white/10 backdrop-blur rounded-xl px-4 py-3 text-sm">
+            <div className="bg-white/10 backdrop-blur-md rounded-xl px-5 py-3 text-sm shadow-inner">
               <div className="font-semibold">{me.raison_sociale || 'Contribuable connecté'}</div>
               <div className="text-blue-100">NIF : <span className="font-mono">{me.nif || '—'}</span></div>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
-          <div className="rounded-2xl bg-white/15 px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-blue-100">Total déclarations</p>
-            <p className="text-2xl font-semibold">{stats.total}</p>
-          </div>
-          <div className="rounded-2xl bg-white/15 px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-blue-100">En cours</p>
-            <p className="text-2xl font-semibold">{stats.pending}</p>
-          </div>
-          <div className="rounded-2xl bg-white/15 px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-blue-100">Validées</p>
-            <p className="text-2xl font-semibold">{stats.validated}</p>
-          </div>
-          <div className="rounded-2xl bg-white/15 px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-blue-100">Rejetées</p>
-            <p className="text-2xl font-semibold">{stats.rejected}</p>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+          {[
+            { label: 'Total déclarations', value: stats.total },
+            { label: 'En cours', value: stats.pending },
+            { label: 'Validées', value: stats.validated },
+            { label: 'Rejetées', value: stats.rejected },
+          ].map(stat => (
+            <div key={stat.label} className="rounded-2xl bg-white/20 px-4 py-3 text-center backdrop-blur-sm shadow hover:scale-[1.02] transition">
+              <p className="text-xs uppercase tracking-wide text-white">{stat.label}</p>
+              <p className="text-2xl font-semibold text-white">{stat.value}</p>
+            </div>
+          ))}
         </div>
       </div>
 

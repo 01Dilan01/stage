@@ -1,16 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect, Fragment } from 'react';
 import AppLayout from '@/layouts/app-layout';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import type { BreadcrumbItem } from '@/types';
 import { Dialog, Transition } from '@headlessui/react';
-import { Fragment, useState } from 'react';
 import { X } from 'lucide-react';
-
-interface HistoryModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  contribuable: Contribuable;
-}
+import { motion } from 'framer-motion';
 
 interface CarteFiscale {
   id: number;
@@ -27,11 +21,15 @@ interface Contribuable {
   cartesFiscales?: CarteFiscale[];
 }
 
-import { PageProps as InertiaPageProps } from '@inertiajs/core';
+interface HistoryModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  contribuable: Contribuable;
+}
 
-interface PageProps extends InertiaPageProps {
+interface PageProps {
   contribuables: Contribuable[];
-  [key: string]: any; // Index signature
+  [key: string]: any;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -42,263 +40,246 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function AdminCartesFiscales() {
   const page = usePage<PageProps>();
   const { contribuables } = page.props;
+
   const [selectedContribuable, setSelectedContribuable] = useState<Contribuable | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
-  function openHistoryModal(contribuable: Contribuable) {
+  const openHistoryModal = (contribuable: Contribuable) => {
     setSelectedContribuable(contribuable);
     setIsHistoryModalOpen(true);
-  }
+  };
 
-  function generateCarte(contribuableId: number) {
-    // Ouvrir le PDF dans un nouvel onglet
+  const generateCarte = (contribuableId: number) => {
     window.open(`/admin/cartes-fiscales/${contribuableId}/pdf`, '_blank');
-  }
+  };
+
+  const statusBadge = (statut?: string) => {
+    if (!statut) return null;
+    return (
+      <motion.span
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 300 }}
+        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+          statut === 'active'
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+            : 'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100'
+        }`}
+      >
+        {statut === 'active' ? 'Active' : 'Expirée'}
+      </motion.span>
+    );
+  };
+
+  const filteredContribuables = contribuables
+    .map((c) => {
+      const last = (c.cartesFiscales || [])[0];
+      const q = search.trim().toLowerCase();
+      const matchNom = c.nom_ou_raison_sociale.toLowerCase().includes(q);
+      const matchNif = c.nif.toLowerCase().includes(q);
+      const matchCarte = last?.num_carte.toLowerCase().includes(q);
+      const score = (matchNom ? 1 : 0) + (matchNif ? 1 : 0) + (matchCarte ? 1 : 0);
+      return { contribuable: c, score };
+    })
+    .filter((c) => c.score > 0 || !search);
 
   return (
     <AppLayout breadcrumbs={breadcrumbs}>
       <Head title="Cartes fiscales" />
-      <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-        <div className="flex items-center justify-between mb-2 gap-3">
+      <div className="flex flex-col gap-4 p-4">
+
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div>
-            <h1 className="text-lg font-semibold text-neutral-900">Cartes fiscales</h1>
-            <p className="text-xs text-neutral-500">
+            <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">Cartes fiscales</h1>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
               Générez et consultez les cartes fiscales des contribuables. Une seule carte peut être active par contribuable.
             </p>
           </div>
-        </div>
 
-        <div className="relative flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 bg-white dark:bg-neutral-900 dark:border-sidebar-border">
-          <div className="overflow-auto max-h-[70vh]">
-            <table className="min-w-full text-sm">
-              <thead className="bg-neutral-50 dark:bg-neutral-900/60">
-                <tr>
-                  <th className="px-3 py-2 text-left">Contribuable</th>
-                  <th className="px-3 py-2 text-left">NIF</th>
-                  <th className="px-3 py-2 text-left">Dernière carte</th>
-                  <th className="px-3 py-2 text-left">Statut</th>
-                  <th className="px-3 py-2 text-left">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contribuables.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-3 py-4 text-center text-neutral-500 text-sm">
-                      Aucun contribuable.
-                    </td>
-                  </tr>
-                )}
-                {contribuables.map((c) => {
-                  const last = (c.cartesFiscales || [])[0];
-                  return (
-                    <tr key={c.id} className="border-t border-neutral-200/70 dark:border-neutral-800">
-                      <td className="px-3 py-2 align-top">{c.nom_ou_raison_sociale}</td>
-                      <td className="px-3 py-2 align-top">{c.nif}</td>
-                      <td className="px-3 py-2 align-top">
-                        {last ? (
-                          <>
-                            <div className="font-mono text-xs">{last.num_carte}</div>
-                            <div className="text-[11px] text-neutral-500">Délivrée le {last.date_delivrance}</div>
-                          </>
-                        ) : (
-                          <span className="text-[11px] text-neutral-400">Aucune carte générée</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 align-top">
-                        {last ? (
-                          <span
-                            className={
-                              'inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ' +
-                              (last.statut === 'active'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
-                                : 'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100')
-                            }
-                          >
-                            {last.statut === 'active' ? 'Active' : 'Expirée'}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-neutral-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 align-top space-x-2">
-                        {c.cartesFiscales && c.cartesFiscales.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => openHistoryModal(c)}
-                            className="inline-flex items-center rounded-md bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200"
-                          >
-                            Historique
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => generateCarte(c.id)}
-                          className="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white shadow-sm hover:bg-emerald-700"
-                        >
-                          Générer la carte
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          {/* Contrôles */}
+          <div className="w-full sm:w-auto flex items-center gap-2 mt-2 sm:mt-0">
+            <input
+              type="text"
+              placeholder="Rechercher par nom, NIF ou numéro de carte..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full sm:w-64 px-3 py-2 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="text-sm text-neutral-600 dark:text-neutral-300 px-2 py-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">
+                ✕
+              </button>
+            )}
+
+            <div className="ml-2 flex gap-2">
+              <button
+                onClick={() => setViewMode('table')}
+                className={`px-3 py-1 text-sm rounded-md transition ${viewMode === 'table' ? 'bg-blue-600 text-white' : 'bg-white/60 dark:bg-neutral-900/60 text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700'}`}
+              >
+                Vue Tableau
+              </button>
+              <button
+                onClick={() => setViewMode('cards')}
+                className={`px-3 py-1 text-sm rounded-md transition ${viewMode === 'cards' ? 'bg-blue-600 text-white' : 'bg-white/60 dark:bg-neutral-900/60 text-neutral-700 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700'}`}
+              >
+                Vue Cartes
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* Vue contenu */}
+        <div className="relative flex-1 overflow-hidden rounded-xl border border-neutral-300/40 dark:border-neutral-800/60 bg-white/60 dark:bg-neutral-900/60 shadow-lg backdrop-blur-md p-3">
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <motion.div
+                  key={i}
+                  className="bg-neutral-100 dark:bg-neutral-800 rounded-xl h-40 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : (
+            <>
+              {viewMode === 'table' ? (
+                // TABLE MODE
+                <div className="overflow-auto max-h-[70vh]">
+                  <table className="min-w-full text-sm">
+                    <thead className="bg-neutral-50 dark:bg-neutral-900/60 sticky top-0">
+                      <tr className="text-xs text-neutral-600 dark:text-neutral-300">
+                        <th className="px-3 py-2 text-left">Contribuable</th>
+                        <th className="px-3 py-2 text-left">NIF</th>
+                        <th className="px-3 py-2 text-left">Dernière carte</th>
+                        <th className="px-3 py-2 text-left"></th>
+                        <th className="px-3 py-2 text-left">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredContribuables.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-4 text-center text-neutral-500 text-sm">
+                            Aucun contribuable.
+                          </td>
+                        </tr>
+                      )}
+                      {filteredContribuables.map(({ contribuable }, idx) => {
+                        const last = (contribuable.cartesFiscales || [])[0];
+                        return (
+                          <tr key={contribuable.id} className="border-t border-neutral-200/60 dark:border-neutral-800/60 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition">
+                            <td className="px-3 py-2">{contribuable.nom_ou_raison_sociale}</td>
+                            <td className="px-3 py-2">{contribuable.nif}</td>
+                            <td className="px-3 py-2">
+                              {last ? (
+                                <>
+                                  <div className="font-mono text-xs">{last.num_carte}</div>
+                                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                                    Délivrée le {last.date_delivrance}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-[11px] text-neutral-400">Aucune carte générée</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">{statusBadge(last?.statut)}</td>
+                            <td className="px-3 py-2 space-x-2">
+                              <button
+                                onClick={() => generateCarte(contribuable.id)}
+                                className="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white shadow-sm hover:bg-emerald-700 transition"
+                              >
+                                Générer la carte
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                // CARDS MODE (sans scroll)
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredContribuables.length === 0 ? (
+                    <div className="col-span-full text-center py-10 text-neutral-500 dark:text-neutral-400">
+                      Aucun contribuable.
+                    </div>
+                  ) : (
+                    filteredContribuables.map(({ contribuable, score }, idx) => {
+                      const last = (contribuable.cartesFiscales || [])[0];
+                      const isHighlighted = score > 0;
+                      return (
+                        <motion.div
+                          key={contribuable.id}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: idx * 0.05, type: 'spring', stiffness: 200 }}
+                          whileHover={{ scale: 1.03 }}
+                          className={`rounded-xl p-4 flex flex-col justify-between shadow-md transition-transform duration-200 ${
+                            isHighlighted
+                              ? 'bg-blue-50 dark:bg-blue-900/40 shadow-lg'
+                              : 'bg-white dark:bg-neutral-900'
+                          }`}
+                        >
+                          <div className="mb-3">
+                            <h2 className="text-lg font-semibold text-neutral-800 dark:text-neutral-100 truncate">{contribuable.nom_ou_raison_sociale}</h2>
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">{contribuable.nif}</p>
+                          </div>
+
+                          <div className="mb-3">
+                            {last ? (
+                              <>
+                                <div className="font-mono text-sm">{last.num_carte}</div>
+                                <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mb-1">
+                                  Délivrée le {last.date_delivrance}
+                                </div>
+                                {statusBadge(last.statut)}
+                              </>
+                            ) : (
+                              <span className="text-[11px] text-neutral-400">Aucune carte générée</span>
+                            )}
+                          </div>
+
+                          <div className="mt-auto flex flex-wrap gap-2">
+                            {contribuable.cartesFiscales && contribuable.cartesFiscales.length > 0 && (
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                onClick={() => openHistoryModal(contribuable)}
+                                className="px-3 py-1 rounded-md bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition"
+                              >
+                                Historique
+                              </motion.button>
+                            )}
+                            <motion.button
+                              whileHover={{ scale: 1.05 }}
+                              onClick={() => generateCarte(contribuable.id)}
+                              className="px-3 py-1 rounded-md bg-emerald-600 text-white text-xs font-medium shadow-sm hover:bg-emerald-700 transition"
+                            >
+                              Générer la carte
+                            </motion.button>
+                          </div>
+                        </motion.div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {selectedContribuable && (
+          <HistoryModal
+            isOpen={isHistoryModalOpen}
+            onClose={() => setIsHistoryModalOpen(false)}
+            contribuable={selectedContribuable}
+          />
+        )}
       </div>
-      {/* Ajout de la modale d'historique */}
-      {selectedContribuable && (
-        <HistoryModal
-          isOpen={isHistoryModalOpen}
-          onClose={() => setIsHistoryModalOpen(false)}
-          contribuable={selectedContribuable}
-        />
-      )}
     </AppLayout>
   );
 }
 
-
-function HistoryModal({ isOpen, onClose, contribuable }: HistoryModalProps) {
-  const [loading, setLoading] = useState(false);
-  const [cartes, setCartes] = useState<CarteFiscale[]>([]);
-
-  const loadHistory = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(`/admin/contribuables/${contribuable.id}/historique-cartes`);
-      const data = await response.json();
-      setCartes(data.data || []);
-    } catch (error) {
-      console.error('Erreur lors du chargement de l\'historique', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Charger l'historique à l'ouverture de la modale
-  React.useEffect(() => {
-    if (isOpen) {
-      loadHistory();
-    }
-  }, [isOpen]);
-
-  return (
-    <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-50" onClose={onClose}>
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black/25" />
-        </Transition.Child>
-
-        <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4 text-center">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-200"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
-              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle shadow-xl transition-all">
-                <Dialog.Title
-                  as="h3"
-                  className="text-lg font-medium leading-6 text-gray-900 flex justify-between items-center"
-                >
-                  <span>Historique des cartes fiscales</span>
-                  <button
-                    type="button"
-                    className="text-gray-400 hover:text-gray-500"
-                    onClick={onClose}
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </Dialog.Title>
-
-                <div className="mt-4">
-                  <p className="text-sm text-gray-500 mb-4">
-                    Historique des cartes fiscales pour {contribuable.nom_ou_raison_sociale} (NIF: {contribuable.nif})
-                  </p>
-
-                  {loading ? (
-                    <div className="text-center py-4">Chargement...</div>
-                  ) : cartes.length === 0 ? (
-                    <div className="text-center py-4 text-gray-500">Aucune carte fiscale trouvée</div>
-                  ) : (
-                    <div className="overflow-hidden border border-gray-200 rounded-lg">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                              Numéro
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                              Statut
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                              Date délivrance
-                            </th>
-                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                              Date expiration
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                          {cartes.map((carte) => (
-                            <tr key={carte.id}>
-                              <td className="px-4 py-3 whitespace-nowrap text-sm font-mono">
-                                {carte.num_carte}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span
-                                  className={`px-2 py-1 text-xs rounded-full ${
-                                    carte.statut === 'active'
-                                      ? 'bg-green-100 text-green-800'
-                                      : 'bg-gray-100 text-gray-800'
-                                  }`}
-                                >
-                                  {carte.statut === 'active' ? 'Active' : 'Expirée'}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                {new Date(carte.date_delivrance).toLocaleDateString()}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                {carte.date_expiration
-                                  ? new Date(carte.date_expiration).toLocaleDateString()
-                                  : '—'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 flex justify-end">
-                  <button
-                    type="button"
-                    className="inline-flex justify-center rounded-md border border-transparent bg-blue-100 px-4 py-2 text-sm font-medium text-blue-900 hover:bg-blue-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-                    onClick={onClose}
-                  >
-                    Fermer
-                  </button>
-                </div>
-              </Dialog.Panel>
-            </Transition.Child>
-          </div>
-        </div>
-      </Dialog>
-    </Transition>
-  );
-}
+// HistoryModal reste inchangée

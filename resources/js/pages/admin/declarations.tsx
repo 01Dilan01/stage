@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, usePage } from '@inertiajs/react';
+import { motion } from 'framer-motion';
 
 interface Contribuable {
   id: number;
@@ -15,7 +16,6 @@ interface Declaration {
   periode_imposition: string;
   montant_total: number;
   statut: string;
-  nature_impot: string;
   date_declaration: string;
   contribuable?: Contribuable | null;
 }
@@ -33,188 +33,142 @@ export default function AdminDeclarations() {
   const page = usePage<PageProps>();
   const { declarations } = page.props;
 
-  const [showOnlyPending, setShowOnlyPending] = React.useState(false);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const [confirmType, setConfirmType] = React.useState<'valider' | 'rejeter' | null>(null);
-  const [confirmId, setConfirmId] = React.useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const [showOnlyPending, setShowOnlyPending] = useState(false);
+  const [search, setSearch] = useState('');
 
-  const filtered = showOnlyPending
-    ? declarations.filter(d => d.statut === 'en_attente')
-    : declarations;
+  const filtered = (declarations ?? []).filter((d) => {
+    if (showOnlyPending && d.statut !== 'en_attente') return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const byRef = d.ref_declaration?.toLowerCase().includes(q);
+    const byPeriod = d.periode_imposition?.toLowerCase().includes(q);
+    const byContrib =
+      d.contribuable?.nom_ou_raison_sociale?.toLowerCase().includes(q) ||
+      d.contribuable?.nif?.toLowerCase().includes(q);
+    return !!(byRef || byPeriod || byContrib);
+  });
 
-  function openConfirm(id: number, type: 'valider' | 'rejeter') {
-    setConfirmId(id);
-    setConfirmType(type);
-    setConfirmOpen(true);
-  }
+  const formatCurrency = (v: number) => v.toLocaleString('fr-FR');
 
-  function closeConfirm() {
-    setConfirmOpen(false);
-    setConfirmId(null);
-    setConfirmType(null);
-  }
+  const statusBadge = (statut: string) => {
+    const base = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold';
+    switch (statut) {
+      case 'brouillon': return <span className={`${base} bg-neutral-100 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100`}>Brouillon</span>;
+      case 'en_attente': return <span className={`${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200`}>En attente</span>;
+      case 'validee': return <span className={`${base} bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200`}>Validée</span>;
+      case 'rejetee': return <span className={`${base} bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200`}>Rejetée</span>;
+      default: return <span className={`${base} bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200`}>{statut}</span>;
+    }
+  };
 
-  function confirmAction() {
-    if (!confirmId || !confirmType) return;
-    router.post(`/admin/declarations/${confirmId}/${confirmType}`);
-    closeConfirm();
-  }
+  const listVariants = {
+    hidden: { opacity: 0, y: 8 },
+    visible: (i = 1) => ({ opacity: 1, y: 0, transition: { delay: i * 0.03, ease: 'easeOut' } }),
+  };
 
   return (
     <AppLayout breadcrumbs={breadcrumbs}>
       <Head title="Déclarations" />
-      <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-        <div className="flex items-center justify-between mb-2 gap-3">
-          <div>
-            <h1 className="text-lg font-semibold text-neutral-900">Déclarations TVA</h1>
-            <p className="text-xs text-neutral-500">Dernières déclarations enregistrées par les contribuables.</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-neutral-700">
-              <input
-                type="checkbox"
-                className="h-3 w-3 rounded border-neutral-300 text-neutral-900"
-                checked={showOnlyPending}
-                onChange={e => setShowOnlyPending(e.target.checked)}
-              />
-              <span>Afficher uniquement les déclarations en attente</span>
-            </label>
-          </div>
-        </div>
-        <div className="relative flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 bg-white dark:bg-neutral-900 dark:border-sidebar-border">
-          <div className="overflow-auto max-h-[70vh]">
-            <table className="min-w-full text-sm">
-              <thead className="bg-neutral-50 dark:bg-neutral-900/60">
-                <tr>
-                  <th className="px-3 py-2 text-left">Ref</th>
-                  <th className="px-3 py-2 text-left">Période</th>
-                  <th className="px-3 py-2 text-left">Contribuable</th>
-                  <th className="px-3 py-2 text-right">Montant</th>
-                  <th className="px-3 py-2 text-left">Statut</th>
-                  <th className="px-3 py-2 text-left">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-4 text-center text-neutral-500 text-sm">
-                      Aucune déclaration.
-                    </td>
-                  </tr>
-                )}
-                {filtered.map((d) => (
-                  <tr key={d.id} className="border-t border-neutral-200/70 dark:border-neutral-800">
-                    <td className="px-3 py-2 align-top">{d.ref_declaration}</td>
-                    <td className="px-3 py-2 align-top">{d.periode_imposition}</td>
-                    <td className="px-3 py-2 align-top">
-                      {d.contribuable
-                        ? `${d.contribuable.nif} — ${d.contribuable.nom_ou_raison_sociale}`
-                        : '-'}
-                    </td>
-                    <td className="px-3 py-2 align-top text-right">{d.montant_total.toLocaleString('fr-FR')} Ar</td>
-                    <td className="px-3 py-2 align-top">
-                      {d.statut === 'brouillon' && (
-                        <span className="inline-flex rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-medium capitalize text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
-                          Brouillon
-                        </span>
-                      )}
-                      {d.statut === 'en_attente' && (
-                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium capitalize text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                          En attente
-                        </span>
-                      )}
-                      {d.statut === 'validee' && (
-                        <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
-                          Validée
-                        </span>
-                      )}
-                      {d.statut === 'rejetee' && (
-                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium capitalize text-red-800 dark:bg-red-900/40 dark:text-red-200">
-                          Rejetée
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 align-top">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            try {
-                              window.open(`/admin/declarations/${d.id}/pdf`, '_blank');
-                            } catch {}
-                          }}
-                          className="inline-flex items-center rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-700 shadow-sm transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300"
-                        >
-                          PDF
-                        </button>
-                        {d.statut === 'en_attente' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openConfirm(d.id, 'valider')}
-                              className="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-                            >
-                              Valider
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openConfirm(d.id, 'rejeter')}
-                              className="inline-flex items-center rounded-md bg-amber-500 px-3 py-1 text-xs font-medium text-white shadow-sm transition hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                            >
-                              Rejeter
-                            </button>
-                          </>
-                        )}
-                        {d.statut === 'validee' && (
-                          <span className="text-[11px] text-emerald-700 dark:text-emerald-400">Validée</span>
-                        )}
-                        {d.statut === 'rejetee' && (
-                          <span className="text-[11px] text-red-700 dark:text-red-400">Rejetée</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div className="flex h-full flex-1 flex-col gap-4 overflow-hidden rounded-lg p-4">
 
-        {confirmOpen && (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-            <div className="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700">
-              <h2 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50 mb-2">
-                {confirmType === 'valider' ? 'Valider la déclaration' : 'Rejeter la déclaration'}
-              </h2>
-              <p className="text-xs text-neutral-600 dark:text-neutral-300 mb-4">
-                {confirmType === 'valider'
-                  ? 'Confirmez-vous la validation de cette déclaration ? Cette action la marquera comme validée par l’administration.'
-                  : 'Confirmez-vous le rejet de cette déclaration ? Le contribuable devra soumettre une nouvelle déclaration corrigée.'}
-              </p>
-              <div className="flex justify-end gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={closeConfirm}
-                  className="inline-flex items-center rounded-md border border-neutral-300 px-3 py-1 font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmAction}
-                  className={
-                    'inline-flex items-center rounded-md px-3 py-1 font-medium text-xs text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 ' +
-                    (confirmType === 'valider'
-                      ? 'bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-400'
-                      : 'bg-amber-600 hover:bg-amber-700 focus-visible:ring-amber-400')
-                  }
-                >
-                  {confirmType === 'valider' ? 'Oui, valider' : 'Oui, rejeter'}
-                </button>
+        {/* Header */}
+        <div className="sticky top-4 z-20 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-sm rounded-lg p-3 border border-neutral-200/60 dark:border-neutral-800/60 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-neutral-900 dark:text-white leading-tight">Déclarations TVA</h1>
+              <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Dernières déclarations enregistrées par les contribuables.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 flex-1 sm:flex-none bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md px-3 py-2 shadow-sm">
+                <input
+                  type="search"
+                  placeholder="Recherche (réf, période, contribuable, NIF)..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none"
+                />
+                {search && <button onClick={() => setSearch('')} className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 transition">✕</button>}
+              </div>
+              <label className="inline-flex items-center gap-2 ml-0 sm:ml-2 px-2 py-1 rounded-md text-sm bg-transparent">
+                <input
+                  type="checkbox"
+                  checked={showOnlyPending}
+                  onChange={(e) => setShowOnlyPending(e.target.checked)}
+                  className="h-4 w-4 rounded border-neutral-300 text-amber-600 focus:ring-0"
+                />
+                <span className="text-xs text-neutral-700 dark:text-neutral-300">Uniquement en attente</span>
+              </label>
+              <div className="ml-0 sm:ml-2 flex items-center gap-2">
+                <button onClick={() => setViewMode('table')} className={`px-3 py-1 rounded-md text-sm font-medium transition ${viewMode === 'table' ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white' : 'bg-white/60 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200'}`}>Vue Tableau</button>
+                <button onClick={() => setViewMode('cards')} className={`px-3 py-1 rounded-md text-sm font-medium transition ${viewMode === 'cards' ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white' : 'bg-white/60 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200'}`}>Vue Cartes</button>
               </div>
             </div>
           </div>
-        )}
+        </div>
+
+        {/* Content */}
+        <div className="relative flex-1 overflow-hidden rounded-lg border border-neutral-200/40 dark:border-neutral-800/60 bg-white/50 dark:bg-neutral-900/50 shadow-inner p-3">
+          {viewMode === 'table' ? (
+            <div className="w-full overflow-auto max-h-[68vh]">
+              <table className="min-w-full text-sm border-separate [border-spacing:0]">
+                <thead className="sticky top-0 bg-gradient-to-r from-white/80 to-white/60 dark:from-neutral-900/80 dark:to-neutral-900/60 backdrop-blur-sm">
+                  <tr className="text-[12px] text-neutral-600 dark:text-neutral-300">
+                    <th className="px-3 py-3 text-left">Ref</th>
+                    <th className="px-3 py-3 text-left">Période</th>
+                    <th className="px-3 py-3 text-left">Contribuable</th>
+                    <th className="px-3 py-3 text-right">Montant</th>
+                    <th className="px-3 py-3 text-left">Statut</th>
+                    <th className="px-3 py-3 text-left">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.length === 0 ? (
+                    <tr><td colSpan={6} className="px-3 py-12 text-center text-neutral-500 text-sm">Aucune déclaration.</td></tr>
+                  ) : (
+                    filtered.map((d, idx) => (
+                      <motion.tr key={d.id} initial="hidden" animate="visible" custom={idx} variants={listVariants} className="border-b border-neutral-200/50 dark:border-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition">
+                        <td className="px-3 py-3 font-semibold text-neutral-800 dark:text-neutral-100">{d.ref_declaration}</td>
+                        <td className="px-3 py-3 text-neutral-700 dark:text-neutral-300">{d.periode_imposition}</td>
+                        <td className="px-3 py-3 text-neutral-700 dark:text-neutral-300">{d.contribuable ? `${d.contribuable.nom_ou_raison_sociale} • ${d.contribuable.nif}` : '-'}</td>
+                        <td className="px-3 py-3 text-right font-semibold text-neutral-800 dark:text-neutral-100">{formatCurrency(d.montant_total)} Ar</td>
+                        <td className="px-3 py-3">{statusBadge(d.statut)}</td>
+                        <td className="px-3 py-3">
+                          <button onClick={() => window.open(`/admin/declarations/${d.id}/pdf`, '_blank')} className="px-3 py-1 rounded-md border border-neutral-200 text-xs bg-white hover:bg-neutral-50 transition">PDF</button>
+                        </td>
+                      </motion.tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 overflow-auto max-h-[68vh] pr-2">
+              {filtered.length === 0 ? (
+                <div className="col-span-full text-center py-8 text-neutral-500">Aucune déclaration.</div>
+              ) : (
+                filtered.map((d, idx) => (
+                  <motion.div key={d.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.04 }} className="bg-white dark:bg-neutral-900/60 rounded-xl p-4 shadow-md hover:shadow-lg transition">
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">{d.ref_declaration}</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">{d.periode_imposition}</div>
+                        <div className="text-xs mt-2 text-neutral-600 dark:text-neutral-300 truncate">{d.contribuable ? `${d.contribuable.nom_ou_raison_sociale} • ${d.contribuable.nif}` : '—'}</div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1">
+                        {statusBadge(d.statut)}
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{new Date(d.date_declaration).toLocaleDateString('fr-FR')}</div>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={() => window.open(`/admin/declarations/${d.id}/pdf`, '_blank')} className="px-3 py-1 rounded-md border border-neutral-200 text-xs bg-white hover:bg-neutral-50 transition">PDF</button>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </AppLayout>
   );

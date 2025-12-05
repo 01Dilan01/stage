@@ -14,6 +14,7 @@ import ImmatriculationPage from './auth/ImmatriculationPage';
 import { getToken } from '../../lib/api';
 import ForgotPasswordPage from './auth/ForgotPasswordPage';
 import { hasRole } from '../../lib/auth';
+import ToastProvider from './ui/Toast';
 
 function Page({ title }: { title: string }) {
   return (
@@ -102,5 +103,5 @@ function RequireRole({
     return <Navigate to="/app/dashboard" />;
   }
   
-  return <>{children}</>;
+  return <ToastProvider>{children}</ToastProvider>;
 }

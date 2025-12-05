@@ -21,6 +21,22 @@ class CarteFiscale extends Model
         'mention',
     ];
 
+    protected $appends = ['full_card_data'];
+
+    protected function getFullCardDataAttribute()
+    {
+        $contribuable = $this->contribuable;
+        
+        return [
+            'type_contribuable' => $contribuable->type_contribuable ?? null,
+            'regime_fiscal' => $contribuable->regime_fiscal ?? null,
+            'date_creation' => $contribuable->date_creation ?? null,
+            'date_debut_activite' => $contribuable->date_debut_activite ?? null,
+            'adresse_professionnelle' => $contribuable->adresse_professionnelle ?? null,
+            'nature_activite' => $contribuable->nature_activite ?? null,
+        ];
+    }
+
     public function contribuable()
     {
         return $this->belongsTo(Contribuable::class);

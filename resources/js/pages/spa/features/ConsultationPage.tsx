@@ -140,7 +140,7 @@ export default function ConsultationPage() {
   // Rechargement périodique des paiements (toutes les 10 secondes)
   React.useEffect(() => {
     const interval = setInterval(() => {
-      console.log('Rechargement périodique des paiements...');
+      // console.log('Rechargement périodique des paiements...');
       loadPaies().catch(e => {
         console.error('Erreur lors du rechargement des paiements:', e);
       });
@@ -148,7 +148,7 @@ export default function ConsultationPage() {
 
     // Écouter l'événement de rechargement forcé
     const handleForceReload = () => {
-      console.log('[CONSULTATION] Événement de rechargement forcé reçu');
+      // console.log('[CONSULTATION] Événement de rechargement forcé reçu');
       loadPaies().catch(e => {
         console.error('Erreur lors du rechargement forcé des paiements:', e);
       });
@@ -163,6 +163,7 @@ export default function ConsultationPage() {
     };
   }, []);
 
+  // --- Fonctions existantes pour PDFs / impressions (inchangées) ---
   async function openDeclarationPdf(d: Decl, autoPrint: boolean) {
     try {
       const token = getToken();
@@ -202,7 +203,6 @@ export default function ConsultationPage() {
   }
 
   function printDecl(d: Decl) {
-    // Ouvre le PDF puis tente d'ouvrir automatiquement la boîte de dialogue d'impression.
     openDeclarationPdf(d, true);
   }
   async function openReceiptPdf(p: Payt, autoPrint: boolean) {
@@ -262,25 +262,87 @@ export default function ConsultationPage() {
       addToast({ tone: 'error', message: e.message || 'Erreur lors de la suppression du paiement' });
     }
   }
+  // --- fin fonctions inchangées ---
 
+  // --- petits KPIs calculés côté client pour l'en-tête ---
+  const totalDeclarations = decls.length;
+  const totalPayments = paies.length;
+  const pendingPayments = paies.filter(p => p?.statut === 'en_attente').length;
+  const pendingDecls = decls.filter(d => d?.statut === 'en_attente').length;
+  const totalDue = decls
+    .filter(d => d?.statut === 'validee')
+    .reduce((s, d) => s + (Number(d.montant_total) || 0), 0);
+
+  // palette: neutral + accent-blue
   return (
-    <div className="space-y-6">
-      {me && (
-        <div className="text-xs rounded-md border bg-[var(--muted)] text-[var(--muted-foreground)] px-3 py-2 flex flex-wrap items-center gap-2">
-          <span className="font-medium">Vous êtes connecté en tant que</span>
-          {me.raison_sociale && <span>{me.raison_sociale}</span>}
-          {me.nif && <span>· NIF : <span className="font-mono">{me.nif}</span></span>}
+    <div className="space-y-6 p-4 sm:p-6">
+      {/* HEADER */}
+      <div className="bg-gradient-to-r from-white to-slate-50 border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold text-slate-900">Consultation de Situation Fiscale</h1>
+            <p className="text-sm text-slate-600 mt-1">Historique de vos déclarations, paiements et documents officiels.</p>
+            {me && (
+              <div className="mt-2 text-xs text-slate-500">
+                Connecté en tant que <span className="font-medium text-slate-700">{me.raison_sociale || '—'}</span>
+                {me.nif && <span className="ml-2">· NIF <span className="font-mono text-slate-600 ml-1">{me.nif}</span></span>}
+              </div>
+            )}
+          </div>
         </div>
-      )}
-      <div>
-        <h2 className="text-2xl font-semibold text-gray-900">Consultation de Situation Fiscale</h2>
-        <p className="text-gray-600">Consultez l'historique de vos déclarations, paiements et documents. Utilisez les onglets et les actions à droite pour imprimer ou télécharger.</p>
       </div>
 
-      <Section>
-        <div className="mb-3 text-xs text-gray-500">
-          Astuce: utilisez « Imprimer » pour obtenir le PDF officiel de votre déclaration.
+      {/* KPI CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-sm">
+          <div className="text-xs text-gray-500">Déclarations</div>
+          <div className="mt-1 flex items-end justify-between">
+            <div>
+              <div className="text-lg font-semibold text-slate-900">{totalDeclarations}</div>
+              <div className="text-xs text-slate-500">Totales</div>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-medium text-amber-600">{pendingDecls} en attente</div>
+            </div>
+          </div>
         </div>
+
+        <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-sm">
+          <div className="text-xs text-gray-500">Paiements</div>
+          <div className="mt-1 flex items-end justify-between">
+            <div>
+              <div className="text-lg font-semibold text-slate-900">{totalPayments}</div>
+              <div className="text-xs text-slate-500">Reçus</div>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-medium text-amber-600">{pendingPayments} en attente</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-sm">
+          <div className="text-xs text-gray-500">Solde à régulariser</div>
+          <div className="mt-1">
+            <div className="text-lg font-semibold text-slate-900">{totalDue.toLocaleString('fr-FR')} MGA</div>
+            <div className="text-xs text-slate-500">Estimé</div>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-100 rounded-xl p-3 shadow-sm">
+          <div className="text-xs text-gray-500">Documents</div>
+          <div className="mt-1">
+            <div className="text-lg font-semibold text-slate-900">{docs.length}</div>
+            <div className="text-xs text-slate-500">Disponibles</div>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION principal */}
+      <Section>
+        <div className="mb-3 text-sm text-slate-500">
+          Astuce : utilisez <span className="font-medium">Imprimer</span> pour obtenir le PDF officiel de votre déclaration.
+        </div>
+
         <div className="flex items-center justify-between mb-4">
           <Tabs
             tabs={[
@@ -294,274 +356,309 @@ export default function ConsultationPage() {
         </div>
 
         <div key={tab} className="transition-all duration-200">
+          {/* ---------- DECLARATIONS ---------- */}
           {tab === 'declarations' && (
-            <div className="overflow-auto animate-in fade-in-0 slide-in-from-top-1">
-              <div className="text-xs text-gray-500 mb-2">
-                Légende: <span className="font-medium">Validée</span> = en règle.
-                <span className="font-medium"> En attente</span> = en cours de vérification.
-                <span className="font-medium"> Rejetée</span> = à corriger (refaire une déclaration).
-                <span className="font-medium"> Brouillon</span> = non soumise.
+            <div className="space-y-4">
+              <div className="text-sm text-slate-500">
+                Légende : <span className="font-medium">Validée</span> = en règle · <span className="font-medium">En attente</span> = vérification · <span className="font-medium">Rejetée</span> = à corriger.
               </div>
-              <table className="min-w-full text-sm">
-                <thead className="bg-[var(--muted)]">
-                  <tr>
-                    <th className="text-left p-2">Période</th>
-                    <th className="text-left p-2">Référence</th>
-                    <th className="text-left p-2">Montant TVA</th>
-                    <th className="text-left p-2">Déclaration</th>
-                    <th className="text-left p-2">Statut</th>
-                    <th className="text-left p-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading && (
-                    <>
-                      {Array.from({ length: 4 }).map((_, i) => (
+
+              {/* TABLE pour desktop */}
+              <div className="hidden md:block overflow-auto rounded-lg border border-gray-100">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="text-left p-3">Période</th>
+                      <th className="text-left p-3">Référence</th>
+                      <th className="text-left p-3">Montant TVA</th>
+                      <th className="text-left p-3">Statut</th>
+                      <th className="text-left p-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading && (
+                      Array.from({ length: 4 }).map((_, i) => (
                         <tr key={`s-${i}`} className="border-t">
-                          <td className="p-2"><Skeleton className="h-4 w-24" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-36" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-20" /></td>
-                          <td className="p-2"><Skeleton className="h-5 w-16" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-20" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-28" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-32" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-20" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-20" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-20" /></td>
+                          <td className="p-3"><Skeleton className="h-4 w-24" /></td>
                         </tr>
-                      ))}
-                    </>
-                  )}
-                  {!loading && decls.map(d => {
-                    const hasRejectedSamePeriod = decls.some(other =>
-                      other.id !== d.id &&
-                      other.periode_imposition === d.periode_imposition &&
-                      other.statut === 'rejetee'
-                    );
-                    const isCorrective = d.statut === 'validee' && hasRejectedSamePeriod;
-                    return (
-                      <tr key={d.id} className="border-t transition-colors hover:bg-gray-50">
-                        <td className="p-2">{d.periode_imposition}</td>
-                        <td className="p-2">{d.ref_declaration}</td>
-                        <td className="p-2">{d.montant_total.toLocaleString()} MGA</td>
-                        <td className="p-2">
-                          {d.statut === 'validee' && <Badge tone="success">Validée</Badge>}
-                          {d.statut === 'en_attente' && <Badge tone="warning">En attente</Badge>}
-                          {d.statut === 'rejetee' && <Badge tone="warning">Rejetée</Badge>}
-                          {d.statut === 'brouillon' && <Badge tone="default">Brouillon</Badge>}
-                          {d.statut === 'rejetee' && (
-                            <div className="text-[11px] text-red-700 mt-1">Cette déclaration a été rejetée. Vous pouvez en soumettre une nouvelle corrigée dans l’onglet « Télédéclaration ».</div>
-                          )}
-                          {isCorrective && (
-                            <div className="text-[11px] text-emerald-700 mt-1">Déclaration corrigée (une précédente déclaration pour cette période a été rejetée).</div>
-                          )}
-                        </td>
-                        <td className="p-2 space-x-2">
-                          {d.statut === 'validee' ? (
-                            <>
+                      ))
+                    )}
+                    {!loading && decls.map(d => {
+                      const hasRejectedSamePeriod = decls.some(other =>
+                        other.id !== d.id &&
+                        other.periode_imposition === d.periode_imposition &&
+                        other.statut === 'rejetee'
+                      );
+                      const isCorrective = d.statut === 'validee' && hasRejectedSamePeriod;
+                      return (
+                        <tr key={d.id} className="border-t hover:bg-slate-50 transition-colors">
+                          <td className="p-3">{d.periode_imposition}</td>
+                          <td className="p-3">{d.ref_declaration}</td>
+                          <td className="p-3">{Number(d.montant_total || 0).toLocaleString('fr-FR')} MGA</td>
+                          <td className="p-3">
+                            {d.statut === 'validee' && <Badge tone="success">Validée</Badge>}
+                            {d.statut === 'en_attente' && <Badge tone="warning">En attente</Badge>}
+                            {d.statut === 'rejetee' && <Badge tone="default">Rejetée</Badge>}
+                            {d.statut === 'brouillon' && <Badge tone="default">Brouillon</Badge>}
+                            {d.statut === 'rejetee' && (
+                              <div className="text-xs text-red-700 mt-2">Déclaration rejetée — corrigez et soumettez à nouveau.</div>
+                            )}
+                            {isCorrective && (
+                              <div className="text-xs text-emerald-700 mt-2">Déclaration corrective (suite à un rejet précédent).</div>
+                            )}
+                          </td>
+                          <td className="p-3 space-x-2">
+                            {d.statut === 'validee' ? (
+                              <>
+                                <button
+                                  className="text-sky-600 font-medium hover:underline"
+                                  onClick={() => printDecl(d)}
+                                >
+                                  Imprimer
+                                </button>
+                                <button
+                                  type="button"
+                                  className="text-sm text-slate-600 underline hover:text-slate-800"
+                                  onClick={() => openDeclarationPdf(d, false)}
+                                >
+                                  Télécharger
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-sm text-slate-500">PDF disponible après validation.</span>
+                            )}
+                            {d.statut === 'rejetee' && (
                               <button
-                                className="text-[var(--primary)] font-medium hover:opacity-80 transition-colors"
-                                onClick={() => printDecl(d)}
+                                className="text-xs px-2 py-1 border rounded text-slate-700 hover:bg-slate-50"
+                                onClick={() => { try { window.location.href = `/app/declarations?periode=${encodeURIComponent(d.periode_imposition)}` } catch { } }}
                               >
-                                Imprimer
+                                Refaire
                               </button>
-                              <button
-                                type="button"
-                                className="text-xs text-gray-600 underline hover:text-gray-800"
-                                onClick={() => openDeclarationPdf(d, false)}
-                              >
-                                Télécharger le PDF
-                              </button>
-                            </>
-                          ) : (
-                            <span className="text-[11px] text-gray-500 align-middle">
-                              PDF disponible uniquement après validation de la déclaration.
-                            </span>
-                          )}
-                          {d.statut === 'rejetee' && (
-                            <button
-                              className="text-xs px-2 py-1 border rounded text-gray-700 hover:bg-gray-50 transition-colors"
-                              onClick={() => {
-                                try {
-                                  window.location.href = `/app/declarations?periode=${encodeURIComponent(d.periode_imposition)}`;
-                                } catch { }
-                              }}
-                            >
-                              Refaire pour cette période
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* LISTE mobile (sm et md) */}
+              <div className="md:hidden space-y-3">
+                {loading && Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                    <Skeleton className="h-4 w-40 mb-2" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                ))}
+
+                {!loading && decls.map(d => {
+                  const hasRejectedSamePeriod = decls.some(other =>
+                    other.id !== d.id &&
+                    other.periode_imposition === d.periode_imposition &&
+                    other.statut === 'rejetee'
+                  );
+                  const isCorrective = d.statut === 'validee' && hasRejectedSamePeriod;
+                  return (
+                    <div key={d.id} className="p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <div className="text-sm font-semibold text-slate-900">{d.periode_imposition}</div>
+                          <div className="text-xs text-slate-500 mt-1">{d.ref_declaration}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm font-semibold">{Number(d.montant_total || 0).toLocaleString('fr-FR')} MGA</div>
+                          <div className="text-xs text-slate-500 mt-1">{d.statut}</div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-2">
+                        {d.statut === 'validee' ? (
+                          <>
+                            <button className="text-sm px-3 py-1 rounded bg-sky-600 text-white" onClick={() => printDecl(d)}>Imprimer</button>
+                            <button className="text-sm px-2 py-1 rounded border" onClick={() => openDeclarationPdf(d, false)}>Télécharger</button>
+                          </>
+                        ) : (
+                          <div className="text-xs text-slate-500">PDF après validation</div>
+                        )}
+                        {d.statut === 'rejetee' && (
+                          <button className="ml-auto text-xs px-2 py-1 border rounded" onClick={() => { try { window.location.href = `/app/declarations?periode=${encodeURIComponent(d.periode_imposition)}` } catch { } }}>Refaire</button>
+                        )}
+                      </div>
+
+                      {d.statut === 'rejetee' && <div className="mt-2 text-xs text-red-700">Déclaration rejetée — corrigez et soumettez.</div>}
+                      {isCorrective && <div className="mt-2 text-xs text-emerald-700">Déclaration corrective.</div>}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
+          {/* ---------- PAIEMENTS ---------- */}
           {tab === 'paiements' && (
-            <div className="overflow-auto animate-in fade-in-0 slide-in-from-top-1">
-              <div className="text-xs text-blue-900 bg-blue-50 border border-blue-100 rounded px-3 py-2 mb-3">
-                <p className="font-medium">Suivi des paiements</p>
-                <p>Un paiement "En attente" signifie que la DGI vérifie encore votre justificatif. Vous ne pourrez télécharger le reçu et la carte fiscale qu’après validation.</p>
+            <div className="space-y-4">
+              <div className="text-sm text-slate-600 bg-sky-50 border border-sky-100 rounded p-3">
+                <div className="font-medium">Suivi des paiements</div>
+                <div className="text-xs">Un paiement "En attente" signifie que la DGI vérifie encore votre justificatif. Le reçu devient téléchargeable après validation.</div>
               </div>
-              <table className="min-w-full text-sm">
-                <thead className="bg-[var(--muted)]">
-                  <tr>
-                    <th className="text-left p-2">Référence</th>
-                    <th className="text-left p-2">Date et heure</th>
-                    <th className="text-left p-2">Montant</th>
-                    <th className="text-left p-2">Statut</th>
-                    <th className="text-left p-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading && (
-                    <>
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <tr key={`sp-${i}`} className="border-t">
-                          <td className="p-2"><Skeleton className="h-4 w-36" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-24" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-20" /></td>
-                          <td className="p-2"><Skeleton className="h-4 w-20" /></td>
-                        </tr>
-                      ))}
-                    </>
-                  )}
-                  {!loading && paies.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="p-4 text-center text-gray-500">
-                        Aucun paiement trouvé
-                      </td>
-                    </tr>
-                  ) : (
-                    paies.map(p => {
-                      // Configuration des statuts de paiement
-                      const statusConfig = {
-                        'valide': {
-                          label: 'Validé',
-                          color: 'bg-green-100 text-green-800',
-                          canDownload: true,
-                          description: 'Paiement validé par l\'administration'
-                        },
-                        'en_attente': {
-                          label: 'En attente',
-                          color: 'bg-yellow-100 text-yellow-800',
-                          canDownload: false,
-                          description: 'En attente de validation par l\'administration'
-                        },
-                        'rejete': {
-                          label: 'Rejeté',
-                          color: 'bg-red-100 text-red-800',
-                          canDownload: false,
-                          description: 'Paiement rejeté par l\'administration'
-                        },
-                        'annule': {
-                          label: 'Annulé',
-                          color: 'bg-gray-100 text-gray-800',
-                          canDownload: false,
-                          description: 'Paiement annulé'
-                        }
-                      };
 
-                      const status = statusConfig[p.statut as keyof typeof statusConfig] || {
-                        label: 'Inconnu',
-                        color: 'bg-gray-100 text-gray-800',
-                        canDownload: false,
-                        description: 'Statut inconnu'
+              {/* Table desktop */}
+              <div className="hidden md:block overflow-auto rounded-lg border border-gray-100">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="text-left p-3">Référence</th>
+                      <th className="text-left p-3">Date</th>
+                      <th className="text-left p-3">Montant</th>
+                      <th className="text-left p-3">Déclaration</th>
+                      <th className="text-left p-3">Statut</th>
+                      <th className="text-left p-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loading && Array.from({ length: 4 }).map((_, i) => (
+                      <tr key={`sp-${i}`} className="border-t">
+                        <td className="p-3"><Skeleton className="h-4 w-36" /></td>
+                        <td className="p-3"><Skeleton className="h-4 w-24" /></td>
+                        <td className="p-3"><Skeleton className="h-4 w-20" /></td>
+                        <td className="p-3"><Skeleton className="h-4 w-28" /></td>
+                        <td className="p-3"><Skeleton className="h-4 w-20" /></td>
+                        <td className="p-3"><Skeleton className="h-4 w-24" /></td>
+                      </tr>
+                    ))}
+                    {!loading && paies.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-4 text-center text-slate-500">Aucun paiement trouvé</td>
+                      </tr>
+                    )}
+                    {!loading && paies.map(p => {
+                      const statusConfig: Record<string, any> = {
+                        'valide': { label: 'Validé', color: 'bg-green-100 text-green-800', canDownload: true, description: 'Paiement validé' },
+                        'en_attente': { label: 'En attente', color: 'bg-yellow-100 text-yellow-800', canDownload: false, description: 'En cours de vérification' },
+                        'rejete': { label: 'Rejeté', color: 'bg-red-100 text-red-800', canDownload: false, description: 'Rejeté' },
+                        'annule': { label: 'Annulé', color: 'bg-gray-100 text-gray-800', canDownload: false, description: 'Annulé' }
                       };
+                      const status = statusConfig[p.statut as keyof typeof statusConfig] || { label: 'Inconnu', color: 'bg-gray-100 text-gray-800', canDownload: false, description: 'Statut inconnu' };
 
                       return (
-                        <tr key={p.id} className="border-t transition-colors hover:bg-gray-50">
-                          <td className="p-2 font-medium">
-                            {p.ref_paiement || `PAY-${p.id}`.padStart(6, '0')}
+                        <tr key={p.id} className="border-t hover:bg-slate-50 transition-colors">
+                          <td className="p-3 font-medium">{p.ref_paiement || `PAY-${String(p.id).padStart(6, '0')}`}</td>
+                          <td className="p-3 whitespace-nowrap">{formatDate(p.date_paiement || p.created_at)}</td>
+                          <td className="p-3 font-medium">{p.montant ? Number(p.montant).toLocaleString('fr-FR') : '0'} MGA</td>
+                          <td className="p-3">
+                            <div className="text-sm text-slate-700">{p.declaration?.ref_declaration || `Déclaration #${p.declaration_id || '—'}`}</div>
+                            <div className="text-xs text-slate-500">Période : {p.declaration?.periode_imposition || '—'}</div>
                           </td>
-                          <td className="p-2 whitespace-nowrap">
-                            {formatDate(p.date_paiement || p.created_at)}
+                          <td className="p-3">
+                            <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${status.color}`}>{status.label}</div>
+                            {p.reference_virement && <div className="text-xs text-slate-500 mt-1">Réf: {p.reference_virement}</div>}
                           </td>
-                          <td className="p-2 font-medium">
-                            {p.montant ? p.montant.toLocaleString('fr-FR') : '0'} MGA
-                          </td>
-                          <td className="p-2">
-                            <div className="text-sm text-gray-700">
-                              <div className="font-medium">{p.declaration?.ref_declaration || `Déclaration #${p.declaration_id}`}</div>
-                              <div className="text-xs text-gray-500">
-                                Période : {p.declaration?.periode_imposition || '—'}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="p-2">
-                            <div className="flex flex-col">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${status.color} w-fit`}>
-                                {status.label}
-                              </span>
-                              {p.reference_virement && (
-                                <span className="text-[11px] text-gray-500 mt-1">Réf. virement : {p.reference_virement}</span>
-                              )}
-                              {p.statut === 'en_attente' && (
-                                <span className="text-[11px] text-amber-700 mt-1">Le justificatif est en cours de vérification.</span>
-                              )}
-                              {p.statut === 'rejete' && (
-                                <span className="text-[11px] text-red-600 mt-1">Paiement rejeté — effectuez un nouveau virement et téléversez la preuve.</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2">
-                            <div className='flex items-center gap-2 space-x-2'>
+                          <td className="p-3">
+                            <div className="flex items-center gap-3">
                               {status.canDownload ? (
-                                <button
-                                  onClick={() => openReceiptPdf(p, false)}
-                                  className="text-[var(--primary)] hover:underline flex items-center"
-                                  title="Télécharger le reçu"
-                                >
-                                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                  </svg>
+                                <button onClick={() => openReceiptPdf(p, false)} className="text-sky-600 hover:underline flex items-center">
                                   Reçu
                                 </button>
                               ) : (
-                                <span className="text-sm text-gray-500">
-                                  {status.description}
-                                </span>
+                                <span className="text-xs text-slate-500">{status.description}</span>
                               )}
-                              {isDev && (
-                                <button
-                                  type="button"
-                                  className="text-xs text-red-600 underline hover:text-red-800 ml-2"
-                                  onClick={() => deletePayment(p)}
-                                >
-                                  Supprimer
-                                </button>
-                              )}
+                              {isDev && <button className="text-sm text-red-600" onClick={() => deletePayment(p)}>Supprimer</button>}
                             </div>
                           </td>
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile list */}
+              <div className="md:hidden space-y-3">
+                {loading && Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                    <Skeleton className="h-4 w-40 mb-2" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                ))}
+
+                {!loading && paies.length === 0 && (
+                  <div className="p-3 bg-white border border-gray-100 rounded-lg text-center text-slate-500">Aucun paiement trouvé</div>
+                )}
+
+                {!loading && paies.map(p => {
+                  const statusConfig: Record<string, any> = {
+                    'valide': { label: 'Validé', color: 'bg-green-100 text-green-800', canDownload: true, description: 'Paiement validé' },
+                    'en_attente': { label: 'En attente', color: 'bg-yellow-100 text-yellow-800', canDownload: false, description: 'En cours de vérification' },
+                    'rejete': { label: 'Rejeté', color: 'bg-red-100 text-red-800', canDownload: false, description: 'Rejeté' },
+                    'annule': { label: 'Annulé', color: 'bg-gray-100 text-gray-800', canDownload: false, description: 'Annulé' }
+                  };
+                  const status = statusConfig[p.statut as keyof typeof statusConfig] || { label: 'Inconnu', color: 'bg-gray-100 text-gray-800', canDownload: false, description: 'Statut inconnu' };
+
+                  return (
+                    <div key={p.id} className="p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <div className="text-sm font-semibold">{p.ref_paiement || `PAY-${String(p.id).padStart(6, '0')}`}</div>
+                          <div className="text-xs text-slate-500 mt-1">{formatDate(p.date_paiement || p.created_at)}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm font-semibold">{p.montant ? Number(p.montant).toLocaleString('fr-FR') : '0'} MGA</div>
+                          <div className={`text-xs mt-1 px-2 py-0.5 rounded-full ${status.color}`}>{status.label}</div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-2">
+                        {status.canDownload ? (
+                          <button onClick={() => openReceiptPdf(p, false)} className="px-3 py-1 rounded bg-sky-600 text-white text-sm">Télécharger</button>
+                        ) : (
+                          <div className="text-xs text-slate-500">{status.description}</div>
+                        )}
+                        {isDev && <button className="ml-auto text-xs text-red-600" onClick={() => deletePayment(p)}>Supprimer</button>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
+          {/* ---------- DOCUMENTS ---------- */}
           {tab === 'documents' && (
-            <div className="animate-in fade-in-0 slide-in-from-top-1">
-              <div className="text-xs text-gray-500 mb-2">Vos documents officiels (déclarations, reçus, attestations). Cliquez sur « Télécharger » pour obtenir une copie PDF.</div>
-              <ul className="list-disc pl-6 text-sm text-gray-700">
+            <div className="space-y-3">
+              <div className="text-sm text-slate-500">Vos documents officiels (déclarations, reçus, attestations). Cliquez sur « Télécharger » pour obtenir une copie PDF.</div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {docs.map(d => (
-                  <li key={d.id} className="flex items-center justify-between pr-4 py-1">
-                    {d.label}
+                  <div key={d.id} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                    <div className="text-sm text-slate-800">{d.label}</div>
                     {d.url ? (
-                      <a className="text-[var(--primary)] font-medium" href={d.url} target="_blank" rel="noreferrer">Télécharger</a>
+                      <a className="text-sky-600 font-medium" href={d.url} target="_blank" rel="noreferrer">Télécharger</a>
                     ) : (
-                      <span className="text-gray-400">Indisponible</span>
+                      <span className="text-sm text-slate-400">Indisponible</span>
                     )}
-                  </li>
+                  </div>
                 ))}
-              </ul>
+                {docs.length === 0 && !loading && <div className="p-3 text-slate-500">Aucun document disponible</div>}
+                {loading && Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="p-3 bg-white border border-gray-100 rounded-lg shadow-sm"><Skeleton className="h-4 w-40" /></div>
+                ))}
+              </div>
             </div>
           )}
         </div>
       </Section>
+
+      {/* status & errors */}
       {(loading || err) && (
-        <div>
-          {loading && <div className="text-xs text-gray-500">Chargement…</div>}
-          {err && <div className="text-xs px-2 py-1 rounded bg-red-50 border border-red-300 text-red-800">{err}</div>}
+        <div className="space-y-2">
+          {loading && <div className="text-sm text-slate-500">Chargement…</div>}
+          {err && <div className="text-sm px-3 py-2 rounded bg-red-50 border border-red-200 text-red-800">{err}</div>}
         </div>
       )}
     </div>
