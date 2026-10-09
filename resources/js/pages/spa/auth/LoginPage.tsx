@@ -8,7 +8,7 @@ export default function LoginPage() {
   const location = useLocation();
   const { addToast } = useToast();
   const [nif, setNif] = React.useState('');
-  const [password, setPassword] = React.useState('admin1234');
+  const [password, setPassword] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [err, setErr] = React.useState('');
   const [showPwd, setShowPwd] = React.useState(false);
@@ -65,6 +65,39 @@ export default function LoginPage() {
     const particleCount = 60;
     particles.length = 0;
 
+    const renderFrame = (context: CanvasRenderingContext2D) => {
+      context.clearRect(0, 0, w, h);
+      context.fillStyle = 'rgba(255,255,255,0.7)';
+
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+
+        context.beginPath();
+        context.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        context.fill();
+      });
+
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 100) {
+            context.strokeStyle = `rgba(255,255,255,${1 - dist / 100})`;
+            context.lineWidth = 0.5;
+            context.beginPath();
+            context.moveTo(particles[i].x, particles[i].y);
+            context.lineTo(particles[j].x, particles[j].y);
+            context.stroke();
+          }
+        }
+      }
+    };
+
     for (let i = 0; i < particleCount; i++) {
       particles.push({
         x: Math.random() * w,
@@ -78,36 +111,8 @@ export default function LoginPage() {
     let animationFrame: number;
 
     function draw() {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      particles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-
-        if (p.x < 0 || p.x > w) p.vx *= -1;
-        if (p.y < 0 || p.y > h) p.vy *= -1;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // connect lines
-      for (let i = 0; i < particles.length; i++) {
-        for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 100) {
-            ctx.strokeStyle = `rgba(255,255,255,${1 - dist / 100})`;
-            ctx.lineWidth = 0.5;
-            ctx.beginPath();
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.stroke();
-          }
-        }
-      }
+      if (!ctx) return;
+      renderFrame(ctx);
 
       animationFrame = requestAnimationFrame(draw);
     }
@@ -128,7 +133,7 @@ export default function LoginPage() {
             <div className="text-center mb-6 animate-in fade-in-0 slide-in-from-top-2">
               <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-white/10 text-white mb-3 ring-1 ring-white/20 shadow-lg hover:scale-110 transition-transform duration-500">
                 {hasLogo ? (
-                  <img src="/images/dgi-logo.svg" alt="DGI" className="h-8 w-8" onError={() => setHasLogo(false)} />
+                  <img src="/logo.svg" alt="DGI" className="h-8 w-8" onError={() => setHasLogo(false)} />
                 ) : (
                   <svg viewBox="0 0 48 48" className="h-8 w-8" aria-hidden="true">
                     <defs>

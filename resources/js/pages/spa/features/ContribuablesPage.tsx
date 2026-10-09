@@ -40,7 +40,10 @@ export default function ContribuablesPage() {
       setLoading(true); setOk(''); setErr('');
       const res = await Api.get('contribuables', { per_page: perPage, q, page });
       setItems(res.data || res);
-      setMeta(res.meta || null);
+      setMeta({
+        current_page: res?.meta?.current_page ?? 1,
+        last_page: res?.meta?.last_page ?? 1,
+      });
     } catch (e: any) { setErr(e.message || 'Erreur'); }
     finally { setLoading(false); }
   }

@@ -41,8 +41,25 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
 
-        @viteReactRefresh
-        @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @php
+            $manifestPath = public_path('build/manifest.json');
+            $viteEntry = null;
+
+            if (file_exists($manifestPath)) {
+                $manifest = json_decode(file_get_contents($manifestPath), true);
+                $viteEntry = $manifest['resources/js/app.tsx'] ?? null;
+            }
+        @endphp
+
+        @if($viteEntry)
+            @foreach(($viteEntry['css'] ?? []) as $css)
+                <link rel="stylesheet" href="{{ asset('build/' . $css) }}">
+            @endforeach
+            <script type="module" src="{{ asset('build/' . $viteEntry['file']) }}"></script>
+        @else
+            @viteReactRefresh
+            @vite(['resources/js/app.tsx'])
+        @endif
         @inertiaHead
     </head>
     <body class="font-sans antialiased">

@@ -1,5 +1,3 @@
-ImmatriculationPage.tsx
-
 import React from 'react';
 import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import { Api } from '@/lib/api';

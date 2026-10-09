@@ -32,6 +32,83 @@ interface PageProps {
   [key: string]: any;
 }
 
+const HistoryModal = ({ isOpen, onClose, contribuable }: HistoryModalProps) => {
+  return (
+    <Transition appear show={isOpen} as={Fragment}>
+      <Dialog as="div" className="relative z-50" onClose={onClose}>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-200"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-150"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+        </Transition.Child>
+
+        <div className="fixed inset-0 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4 text-center">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-200"
+              enterFrom="opacity-0 scale-95"
+              enterTo="opacity-100 scale-100"
+              leave="ease-in duration-150"
+              leaveFrom="opacity-100 scale-100"
+              leaveTo="opacity-0 scale-95"
+            >
+              <Dialog.Panel className="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white p-5 text-left align-middle shadow-xl transition-all dark:bg-neutral-900">
+                <div className="flex items-center justify-between gap-3">
+                  <Dialog.Title as="h3" className="text-lg font-semibold text-neutral-900 dark:text-white">
+                    Historique des cartes - {contribuable.nom_ou_raison_sociale}
+                  </Dialog.Title>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="rounded-full p-2 text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800"
+                    aria-label="Fermer"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="mt-4 max-h-[60vh] overflow-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+                  {(contribuable.cartesFiscales ?? []).length === 0 ? (
+                    <p className="p-4 text-sm text-neutral-500">Aucune carte fiscale enregistrée pour ce contribuable.</p>
+                  ) : (
+                    <table className="min-w-full text-left text-sm">
+                      <thead className="bg-neutral-50 dark:bg-neutral-800/80">
+                        <tr>
+                          <th className="px-3 py-2 font-medium text-neutral-700 dark:text-neutral-200">Numéro</th>
+                          <th className="px-3 py-2 font-medium text-neutral-700 dark:text-neutral-200">Statut</th>
+                          <th className="px-3 py-2 font-medium text-neutral-700 dark:text-neutral-200">Délivrance</th>
+                          <th className="px-3 py-2 font-medium text-neutral-700 dark:text-neutral-200">Expiration</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(contribuable.cartesFiscales ?? []).map((carte) => (
+                          <tr key={carte.id} className="border-t border-neutral-200 dark:border-neutral-800">
+                            <td className="px-3 py-2 font-mono text-xs">{carte.num_carte}</td>
+                            <td className="px-3 py-2">{carte.statut}</td>
+                            <td className="px-3 py-2">{carte.date_delivrance}</td>
+                            <td className="px-3 py-2">{carte.date_expiration ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </Dialog.Panel>
+            </Transition.Child>
+          </div>
+        </div>
+      </Dialog>
+    </Transition>
+  );
+};
+
 const breadcrumbs: BreadcrumbItem[] = [
   { title: 'Dashboard', href: '/dashboard' },
   { title: 'Cartes fiscales', href: '/admin/cartes-fiscales' },

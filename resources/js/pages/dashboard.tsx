@@ -7,7 +7,7 @@ import { dashboard } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
 import { Head, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
-import { BarChart3, CheckCircle, Clock, CreditCard, Search, Filter, Moon, Sun } from 'lucide-react';
+import { BarChart3, CheckCircle, Clock, CreditCard, Search, Filter, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import {
   BarChart,
@@ -66,7 +66,14 @@ export default function Dashboard() {
     },
   ];
 
-  const StatCard = ({ label, value, icon: Icon, index }) => (
+  type StatCardProps = {
+    label: string;
+    value: number | string;
+    icon: LucideIcon;
+    index: number;
+  };
+
+  const StatCard = ({ label, value, icon: Icon, index }: StatCardProps) => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}

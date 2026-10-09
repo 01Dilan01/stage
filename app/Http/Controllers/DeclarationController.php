@@ -139,7 +139,7 @@ class DeclarationController extends Controller
         ]);
 
         if ($request->expectsJson()) {
-            return response()->json((new DeclarationResource($declaration))->resolve($request));
+            return new DeclarationResource($declaration);
         }
 
         return redirect()->route('admin.declarations');
@@ -156,7 +156,7 @@ class DeclarationController extends Controller
         $declaration->update([
             'statut' => 'en_attente',
         ]);
-        return response()->json((new DeclarationResource($declaration))->resolve(request()));
+        return new DeclarationResource($declaration);
     }
 
     /**

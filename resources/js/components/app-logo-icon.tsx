@@ -24,7 +24,7 @@ export default function AppLogoIcon(props: SVGAttributes<SVGElement>) {
             <text 
                 x="75%" 
                 y="65%" 
-                textAnchor="left" 
+                textAnchor="start" 
                 fill="#93c5fd" 
                 fontSize="12" 
                 fontFamily="Arial, sans-serif"

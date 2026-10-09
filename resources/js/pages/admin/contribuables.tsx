@@ -14,7 +14,7 @@ interface Contribuable {
   banque_nom?: string | null;
 }
 
-interface PageProps {
+interface PageProps extends Record<string, any> {
   contribuables: {
     data: Contribuable[];
     current_page: number;

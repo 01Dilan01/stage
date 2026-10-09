@@ -122,8 +122,8 @@ export default function TVAApp() {
     e.preventDefault();
     setAuthErr(''); setErr(''); setOk('');
     try {
-      const res = await Api.post('login', { email, password });
-      setToken(res.token);
+      const res = (await Api.post('login', { email, password })) as any;
+      setToken(res?.token ?? '');
       window.location.reload();
     } catch (e: any) {
       setAuthErr(e.message || 'Erreur connexion');
@@ -351,8 +351,8 @@ export default function TVAApp() {
     if (!isAuthed) return;
     (async () => {
       try {
-        const me = await Api.get('me');
-        setRoles(me.roles || []);
+        const me = (await Api.get('me')) as any;
+        setRoles(me?.roles || []);
       } catch {}
       await loadAll();
     })();
@@ -361,7 +361,7 @@ export default function TVAApp() {
   async function downloadReceipt(id: number) {
     try {
       setLoading(true);
-      const res: Response = await Api.get(`paiements/${id}/receipt`);
+      const res = (await Api.get(`paiements/${id}/receipt`)) as unknown as Response;
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

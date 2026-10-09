@@ -20,7 +20,7 @@ interface Declaration {
   contribuable?: Contribuable | null;
 }
 
-interface PageProps {
+interface PageProps extends Record<string, any> {
   declarations: Declaration[];
 }
 
@@ -36,6 +36,7 @@ export default function AdminDeclarations() {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [showOnlyPending, setShowOnlyPending] = useState(false);
   const [search, setSearch] = useState('');
+  const [processingId, setProcessingId] = useState<number | null>(null);
 
   const filtered = (declarations ?? []).filter((d) => {
     if (showOnlyPending && d.statut !== 'en_attente') return false;
@@ -51,6 +52,54 @@ export default function AdminDeclarations() {
 
   const formatCurrency = (v: number) => v.toLocaleString('fr-FR');
 
+  function updateStatus(id: number, action: 'valider' | 'rejeter') {
+    const label = action === 'valider' ? 'valider' : 'rejeter';
+    if (processingId !== null || !window.confirm(`Voulez-vous ${label} cette déclaration ?`)) return;
+
+    setProcessingId(id);
+    router.post(`/admin/declarations/${id}/${action === 'valider' ? 'valider' : 'rejeter'}`, {}, {
+      preserveScroll: true,
+      onError: () => window.alert(`Impossible de ${label} la déclaration. Veuillez réessayer.`),
+      onFinish: () => setProcessingId(null),
+    });
+  }
+
+  function declarationActions(d: Declaration) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {d.statut === 'en_attente' && (
+          <>
+            <button
+              type="button"
+              onClick={() => updateStatus(d.id, 'valider')}
+              disabled={processingId !== null}
+              className="px-3 py-1 rounded-md border border-emerald-200 text-xs font-medium text-emerald-700 bg-white hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {processingId === d.id ? 'Traitement…' : 'Valider'}
+            </button>
+            <button
+              type="button"
+              onClick={() => updateStatus(d.id, 'rejeter')}
+              disabled={processingId !== null}
+              className="px-3 py-1 rounded-md border border-red-200 text-xs font-medium text-red-700 bg-white hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Rejeter
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => window.open(`/admin/declarations/${d.id}/pdf`, '_blank', 'noopener,noreferrer')}
+          disabled={d.statut !== 'validee'}
+          title={d.statut === 'validee' ? 'Télécharger le PDF' : 'Le PDF est disponible après validation'}
+          className="px-3 py-1 rounded-md border border-neutral-200 text-xs bg-white hover:bg-neutral-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          PDF
+        </button>
+      </div>
+    );
+  }
+
   const statusBadge = (statut: string) => {
     const base = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold';
     switch (statut) {
@@ -64,8 +113,8 @@ export default function AdminDeclarations() {
 
   const listVariants = {
     hidden: { opacity: 0, y: 8 },
-    visible: (i = 1) => ({ opacity: 1, y: 0, transition: { delay: i * 0.03, ease: 'easeOut' } }),
-  };
+    visible: (i = 1) => ({ opacity: 1, y: 0, transition: { delay: i * 0.03, ease: 'easeOut' as const } }),
+  } as const;
 
   return (
     <AppLayout breadcrumbs={breadcrumbs}>
@@ -133,9 +182,7 @@ export default function AdminDeclarations() {
                         <td className="px-3 py-3 text-neutral-700 dark:text-neutral-300">{d.contribuable ? `${d.contribuable.nom_ou_raison_sociale} • ${d.contribuable.nif}` : '-'}</td>
                         <td className="px-3 py-3 text-right font-semibold text-neutral-800 dark:text-neutral-100">{formatCurrency(d.montant_total)} Ar</td>
                         <td className="px-3 py-3">{statusBadge(d.statut)}</td>
-                        <td className="px-3 py-3">
-                          <button onClick={() => window.open(`/admin/declarations/${d.id}/pdf`, '_blank')} className="px-3 py-1 rounded-md border border-neutral-200 text-xs bg-white hover:bg-neutral-50 transition">PDF</button>
-                        </td>
+                        <td className="px-3 py-3">{declarationActions(d)}</td>
                       </motion.tr>
                     ))
                   )}
@@ -160,9 +207,7 @@ export default function AdminDeclarations() {
                         <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{new Date(d.date_declaration).toLocaleDateString('fr-FR')}</div>
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => window.open(`/admin/declarations/${d.id}/pdf`, '_blank')} className="px-3 py-1 rounded-md border border-neutral-200 text-xs bg-white hover:bg-neutral-50 transition">PDF</button>
-                    </div>
+                    <div className="mt-3">{declarationActions(d)}</div>
                   </motion.div>
                 ))
               )}

@@ -94,9 +94,20 @@ function RequireRole({
 }) {
   const token = getToken();
   if (!token) return <Navigate to="/app/login" />;
-  
-  // Vérifier si l'utilisateur a l'un des rôles requis
-  const userRoles = JSON.parse(atob(token.split('.')[1])).roles || [];
+
+  let userRoles: string[] = [];
+
+  try {
+    const payloadPart = token.split('.')[1];
+    if (payloadPart) {
+      const payload = JSON.parse(atob(payloadPart));
+      userRoles = Array.isArray(payload?.roles) ? payload.roles : [];
+    }
+  } catch (error) {
+    console.error('Erreur lors de la lecture des rôles du token:', error);
+    return <Navigate to="/app/login" replace />;
+  }
+
   const hasRequiredRole = roles.some(role => userRoles.includes(role));
   
   if (!hasRequiredRole) {

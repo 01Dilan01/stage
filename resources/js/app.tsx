@@ -9,18 +9,11 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    resolve: (name) => {
-        // Si c'est une route SPA, utiliser le chemin complet
-        if (name.startsWith('spa/')) {
-            const pagePath = `./pages/${name}.tsx`;
-            return import(/* @vite-ignore */ `./${pagePath}`);
-        }
-        // Pour les autres pages, utiliser la résolution par défaut
-        return resolvePageComponent(
+    resolve: (name) =>
+        resolvePageComponent(
             `./pages/${name}.tsx`,
             import.meta.glob('./pages/**/*.tsx'),
-        );
-    },
+        ),
     setup({ el, App, props }) {
         const root = createRoot(el);
         root.render(<App {...props} />);
